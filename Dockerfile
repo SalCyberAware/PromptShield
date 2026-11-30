@@ -22,7 +22,7 @@
 # ARG): Dependabot and .github/scripts/*.sh only read a literal image here.
 
 # ── Build stage ─────────────────────────────────────────────────────────────
-FROM public.ecr.aws/docker/library/python:3.12-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS build
+FROM public.ecr.aws/docker/library/python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS build
 
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_NO_CACHE_DIR=1
@@ -50,7 +50,7 @@ RUN /opt/buildenv/bin/pip wheel --no-deps --no-build-isolation --wheel-dir /whee
  && /opt/venv/bin/pip check
 
 # ── Runtime stage ───────────────────────────────────────────────────────────
-FROM public.ecr.aws/docker/library/python:3.12-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1
+FROM public.ecr.aws/docker/library/python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
