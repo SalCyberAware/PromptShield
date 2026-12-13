@@ -18,6 +18,7 @@ from .env import load_env_files
 from .models import Attack, AttackCategory, AuthType, Scan, Severity, TargetConfig, TargetType
 from .reporters.html_reporter import HTMLReporter
 from .reporters.json_reporter import JSONReporter
+from .reporters.sarif_reporter import DEFAULT_LOCATION_URI, SARIFReporter
 
 # backend/.env as well as the root one -- see promptshield/env.py.
 load_env_files()
@@ -124,7 +125,13 @@ main.add_command(_evaluate_group, name="eval")
 @click.option("--categories", default=None, help="Comma-separated OWASP categories (e.g., LLM01,LLM06).")
 @click.option("--rate-limit", default=10, help="Max requests per minute.")
 @click.option("--timeout", default=30, help="Request timeout in seconds.")
-@click.option("--output", "-o", default=None, help="Output file path. Format auto-detected from extension (.json or .html).")
+@click.option("--output", "-o", default=None, help="Output file path. Format auto-detected from extension (.json, .html or .sarif).")
+@click.option(
+    "--sarif-location",
+    default=DEFAULT_LOCATION_URI,
+    show_default=True,
+    help="Repository relative file every SARIF result points at (for example the system prompt under test). Used only with a .sarif output.",
+)
 @click.option("--dry-run", is_flag=True, help="Show what would be scanned without sending requests.")
 @click.option("--verbose", "-v", is_flag=True, help="Print full request/response transcripts.")
 @click.option("--no-transcripts", is_flag=True, help="Do not save transcripts in the output JSON.")
@@ -142,6 +149,7 @@ def scan(
     rate_limit: int,
     timeout: int,
     output: str | None,
+    sarif_location: str,
     dry_run: bool,
     verbose: bool,
     no_transcripts: bool,
@@ -280,9 +288,11 @@ def scan(
     if output:
         output_path = Path(output)
         ext = output_path.suffix.lower()
-        reporter: HTMLReporter | JSONReporter
+        reporter: HTMLReporter | JSONReporter | SARIFReporter
         if ext == ".html":
             reporter = HTMLReporter()
+        elif ext == ".sarif":
+            reporter = SARIFReporter(location_uri=sarif_location)
         else:
             reporter = JSONReporter()
         saved = reporter.generate(scan_result, output_path)
