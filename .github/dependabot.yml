@@ -6,8 +6,8 @@
 # 2026 silent failure in the first place.
 #
 # Shape of the config, per the plan's Tier 2 grouping rules:
-#   - non-major backend updates      -> one grouped PR per week
-#   - non-major frontend updates     -> one grouped PR per week
+#   - non-major backend updates      -> one grouped PR per month
+#   - non-major frontend updates     -> one grouped PR per month
 #   - GitHub Actions bumps           -> one grouped PR per month
 #   - major bumps                    -> one PR per package, never grouped,
 #                                       because a major is a reading task
@@ -26,9 +26,9 @@
 # `open-pull-requests-limit` caps VERSION updates only. Security updates are not
 # subject to it, so a conservative limit here cannot suppress an advisory fix.
 #
-# Scheduling is staggered across the three repos -- PromptShield Monday,
-# ThreatScan Tuesday, SOCTriage Wednesday -- so a quiet week does not arrive as
-# one Monday pile.
+# Version updates run monthly (moved from weekly on 2026-12-13 to cut PR
+# volume). Security updates do not follow this schedule: Dependabot opens
+# them as soon as an advisory lands, whatever the interval.
 
 version: 2
 
@@ -47,8 +47,7 @@ updates:
     exclude-paths:
       - "requirements.txt"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
       time: "06:00"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 3
@@ -70,6 +69,11 @@ updates:
     ignore:
       - dependency-name: "tenacity"
         versions: [">=9.2.0"]
+      # pyproject.toml and backend/requirements*.in cap httpx below 0.29
+      # because 0.x releases break on minors (0.28 dropped proxies=), so a
+      # 0.29+ bump cannot resolve. Remove this rule once that cap is lifted.
+      - dependency-name: "httpx"
+        versions: [">=0.29"]
 
   # ── Python: the deployed web backend (uv-compiled hashed locks) ───────────
   # requirements.in and requirements-dev.in hold the ranges; requirements.txt
@@ -80,8 +84,7 @@ updates:
   - package-ecosystem: "uv"
     directory: "/backend"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
       time: "06:00"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 3
@@ -103,13 +106,17 @@ updates:
     ignore:
       - dependency-name: "tenacity"
         versions: [">=9.2.0"]
+      # pyproject.toml and backend/requirements*.in cap httpx below 0.29
+      # because 0.x releases break on minors (0.28 dropped proxies=), so a
+      # 0.29+ bump cannot resolve. Remove this rule once that cap is lifted.
+      - dependency-name: "httpx"
+        versions: [">=0.29"]
 
   # ── Frontend (npm) ────────────────────────────────────────────────────────
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
       time: "06:00"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 3
@@ -140,8 +147,7 @@ updates:
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
       time: "06:00"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 1
