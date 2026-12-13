@@ -7,6 +7,7 @@
 No signup, no API key, no install. Click "Try a leaky prompt" and hit "Scan prompt".
 
 [![CI](https://github.com/SalCyberAware/PromptShield/actions/workflows/ci.yml/badge.svg)](https://github.com/SalCyberAware/PromptShield/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://github.com/SalCyberAware/PromptShield/actions/workflows/scorecard.yml/badge.svg)](https://github.com/SalCyberAware/PromptShield/actions/workflows/scorecard.yml)
 [![codecov](https://img.shields.io/codecov/c/github/SalCyberAware/PromptShield?label=coverage&logo=codecov&logoColor=white)](https://codecov.io/gh/SalCyberAware/PromptShield)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 ![Version](https://img.shields.io/badge/version-0.6.0-blue)

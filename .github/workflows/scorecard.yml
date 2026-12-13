@@ -1,0 +1,65 @@
+name: Scorecard
+
+# OpenSSF Scorecard: a read-only supply chain posture check (branch protection,
+# pinned dependencies, token permissions, signed releases and so on).
+#
+# Configured as ossf/scorecard-action v2.6.0 documents it: results are written
+# as SARIF and uploaded to code scanning, so findings appear in the Security tab
+# next to CodeQL. Nothing here modifies a file, opens a pull request or touches
+# production.
+#
+# publish_results is left at its documented default (false). Results stay in
+# this repository's code scanning and are not sent to api.scorecard.dev, which
+# is why the job needs no id-token permission and why there is no Scorecard API
+# badge (that badge only works for published results).
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly, Mondays at 07:00 UTC, an hour after the Security workflow. Branch
+    # protection and similar settings change without a push, so a scheduled run
+    # is what notices them.
+    - cron: "0 7 * * 1"
+
+permissions: {}
+
+jobs:
+  analysis:
+    name: Scorecard analysis
+    # The action requires an Ubuntu hosted runner. Pinned like the other
+    # workflows in this repository.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read # check out the code to analyze
+      security-events: write # upload the SARIF results to code scanning
+      actions: read # read this workflow run's details for the upload
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Scorecard analysis
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: false
+
+      # Kept for five days, as the action's documentation suggests, so a run
+      # can be inspected without opening the Security tab.
+      - name: Upload SARIF as a workflow artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scorecard-sarif
+          path: results.sarif
+          retention-days: 5
+
+      - name: Upload SARIF to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: results.sarif
+          category: scorecard
