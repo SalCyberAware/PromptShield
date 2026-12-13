@@ -1,0 +1,100 @@
+name: SBOM
+
+# Generates CycloneDX 1.6 SBOMs (JSON) for this repository's dependencies and
+# uploads them as a workflow artifact. Read only: nothing here modifies a file,
+# publishes a release asset, opens a pull request or touches production.
+#
+# Sources, one SBOM each:
+#   backend/requirements.txt: the hashed production lock, read by cyclonedx-py.
+#   frontend/package-lock.json: the production tree (--omit dev), read by
+#     cyclonedx-npm from the lockfile alone, without installing node_modules.
+#
+# Both tools are CycloneDX's own and run at an exact version from the runner.
+# Neither is a dependency of the application. To run the same thing locally,
+# see the pull request that added this file or the commands in each step.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sbom:
+    name: Generate CycloneDX SBOMs
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read # check out the lockfiles
+    env:
+      CYCLONEDX_PY_VERSION: "9.0.2"
+      CYCLONEDX_NPM_VERSION: "7.0.1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      # Installed into its own venv so nothing it pulls in can mix with a
+      # project environment. cyclonedx-py also brings the CycloneDX schema
+      # validator used in the last step, for the npm SBOMs too.
+      - name: Install cyclonedx-py
+        run: |
+          python -m venv "$RUNNER_TEMP/sbom-tools"
+          "$RUNNER_TEMP/sbom-tools/bin/pip" install --quiet "cyclonedx-bom==${CYCLONEDX_PY_VERSION}"
+          "$RUNNER_TEMP/sbom-tools/bin/cyclonedx-py" --version
+          mkdir -p sbom
+
+      # Reads the pinned versions and the sha256 hashes straight from the lock.
+      # No package is installed or resolved.
+      - name: SBOM for backend/requirements.txt
+        run: |
+          "$RUNNER_TEMP/sbom-tools/bin/cyclonedx-py" requirements \
+            --spec-version 1.6 --output-format JSON --output-reproducible \
+            --output-file sbom/backend-python.cdx.json backend/requirements.txt
+
+      - name: SBOM for frontend/package-lock.json (production tree)
+        working-directory: frontend
+        run: |
+          npx --yes "@cyclonedx/cyclonedx-npm@${CYCLONEDX_NPM_VERSION}" \
+            --package-lock-only --omit dev \
+            --spec-version 1.6 --output-reproducible \
+            --output-file ../sbom/frontend-npm.cdx.json
+
+      # Fails the job if any file is not valid CycloneDX 1.6, so a broken SBOM
+      # is never uploaded as if it were good.
+      - name: Validate every SBOM against the CycloneDX 1.6 schema
+        run: |
+          "$RUNNER_TEMP/sbom-tools/bin/python" - sbom/*.cdx.json <<'EOF'
+          import json, sys
+          from cyclonedx.schema import SchemaVersion
+          from cyclonedx.validation.json import JsonStrictValidator
+          validator = JsonStrictValidator(SchemaVersion.V1_6)
+          failed = False
+          for path in sys.argv[1:]:
+              with open(path, encoding="utf-8") as fh:
+                  text = fh.read()
+              error = validator.validate_str(text)
+              count = len(json.loads(text).get("components", []))
+              print(f"{path}: {count} components, " + (f"INVALID {error}" if error else "valid"))
+              failed = failed or bool(error)
+          sys.exit(1 if failed else 0)
+          EOF
+
+      - name: Upload SBOMs as a workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx
+          path: sbom/*.cdx.json
+          if-no-files-found: error
+          retention-days: 90
